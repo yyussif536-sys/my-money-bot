@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>💰 My Money Bot</title>
+<style>
+  :root {
+    --bg: #0d1117; --card: #161b22; --border: #30363d;
+    --text: #e6edf3; --dim: #8b949e;
+    --green: #3fb950; --red: #f85149; --yellow: #d29922; --blue: #58a6ff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    padding: 16px; max-width: 860px; margin: 0 auto; line-height: 1.5;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 16px; flex-wrap: wrap; gap: 8px;
+  }
+  header h1 { font-size: 1.3rem; }
+  .pill {
+    font-size: .8rem; padding: 4px 12px; border-radius: 999px;
+    border: 1px solid var(--border); color: var(--dim);
+  }
+  .pill.live { color: var(--green); border-color: var(--green); }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px; margin-bottom: 14px;
+  }
+  .mood-card { display: flex; align-items: center; gap: 16px; }
+  .mood-emoji { font-size: 3.2rem; line-height: 1; }
+  .mood-name { font-size: 1.35rem; font-weight: 700; }
+  .mood-reasons { color: var(--dim); font-size: .88rem; list-style: none; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .stat { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+  .stat .label { color: var(--dim); font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; }
+  .stat .value { font-size: 1.25rem; font-weight: 700; margin-top: 2px; }
+  .up { color: var(--green); } .down { color: var(--red); }
+  .sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+  .src {
+    display: flex; align-items: center; justify-content: space-between;
+    border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+    font-size: .85rem;
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; display: inline-block; }
+  .dot.ok { background: var(--green); } .dot.fail { background: var(--red); }
+  .src .p { color: var(--dim); }
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--dim); font-weight: 600; font-size: .75rem; text-transform: uppercase; }
+  .buy { color: var(--green); font-weight: 700; } .sell { color: var(--red); font-weight: 700; }
+  footer { color: var(--dim); font-size: .78rem; text-align: center; margin-top: 10px; }
+  .blink { animation: blink 1.2s ease-in-out infinite; }
+  @keyframes blink { 50% { opacity: .35; } }
+</style>
+</head>
+<body>
+  <header>
+    <h1>💰 My Money Bot</h1>
+    <span class="pill live" id="status-pill">● LIVE</span>
+  </header>
+
+  <div class="card mood-card" id="mood-card">
+    <div class="mood-emoji" id="mood-emoji">{{ mood.emoji }}</div>
+    <div>
+      <div class="mood-name" id="mood-name">{{ mood.name }}</div>
+      <ul class="mood-reasons" id="mood-reasons">
+        {% for r in mood.reasons %}<li>• {{ r }}</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <div class="stats" id="stats">
+    <div class="stat">
+      <div class="label">Bitcoin (consensus)</div>
+      <div class="value" id="stat-price">
+        {% if data.price %}${{ "{:,.2f}".format(data.price) }}{% else %}…{% endif %}
+      </div>
+    </div>
+    <div class="stat">
+      <div class="label">24h change</div>
+      <div class="value" id="stat-change">
+        {% if data.change is not none %}{{ "%+.2f"|format(data.change) }}%{% else %}…{% endif %}
+      </div>
+    </div>
+    <div class="stat">
+      <div class="label">Data sources</div>
+      <div class="value" id="stat-sources">{{ data.alive }}/{{ data.total }}</div>
+    </div>
+    <div class="stat">
+      <div class="label">Paper portfolio</div>
+      <div class="value" id="stat-portfolio">…</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="color: var(--dim); font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 10px;">
+      Market data sources
+    </div>
+    <div class="sources" id="sources">
+      {% for s in data.sources %}
+      <div class="src">
+        <span><span class="dot {{ 'ok' if s.status == 'OK' else 'fail' }}"></span>{{ s.name }}</span>
+        <span class="p">{{ "$%.0f"|format(s.price) if s.price else "—" }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="color: var(--dim); font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 10px;">
+      Recent paper trades
+    </div>
+    <div id="trades">
+      <table>
+        <tr><th>When</th><th>Side</th><th>BTC</th><th>Price</th><th>Value</th></tr>
+        <tr><td colspan="5" style="color: var(--dim);">No trades yet — the robot is watching…</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <footer>
+    Simulated paper trading with fake $10,000 — no real money involved.
+    <span id="updated">Last check: just now</span>
+  </footer>
+
+<script>
+function esc(s){ return String(s).replace(/[&<>"']/g,
+  c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function fmtUsd(x){ return "$" + Number(x).toLocaleString("en-US", {maximumFractionDigits: 0}); }
+
+function refresh(){
+  fetch("/api/diag").then(r => r.json()).then(j => {
+    const m = j.mood, d = j.data, p = j.portfolio;
+
+    document.getElementById("mood-emoji").textContent = m.emoji;
+    document.getElementById("mood-name").textContent = m.name;
+    document.getElementById("mood-reasons").innerHTML =
+      m.reasons.map(x => "<li>• " + esc(x) + "</li>").join("");
+
+    document.getElementById("stat-price").textContent = d.price ? fmtUsd(d.price) : "…";
+    const ch = document.getElementById("stat-change");
+    if (d.change !== null && d.change !== undefined) {
+      ch.textContent = (d.change >= 0 ? "+" : "") + d.change.toFixed(2) + "%";
+      ch.className = "value " + (d.change >= 0 ? "up" : "down");
+    }
+    document.getElementById("stat-sources").textContent = d.alive + "/" + d.total;
+
+    document.getElementById("stat-portfolio").textContent = fmtUsd(p.total_value);
+
+    document.getElementById("sources").innerHTML = d.sources.map(s =>
+      '<div class="src"><span><span class="dot ' + (s.status === "OK" ? "ok" : "fail") + '"></span>' +
+      esc(s.name) + '</span><span class="p">' +
+      (s.price ? fmtUsd(s.price) : "—") + '</span></div>').join("");
+
+    if (p.trades && p.trades.length) {
+      document.getElementById("trades").innerHTML =
+        "<table><tr><th>When</th><th>Side</th><th>BTC</th><th>Price</th><th>Value</th></tr>" +
+        p.trades.slice(0, 8).map(t =>
+          "<tr><td>" + esc(new Date(t.time * 1000).toLocaleString()) + "</td>" +
+          '<td class="' + t.side.toLowerCase() + '">' + t.side + "</td>" +
+          "<td>" + t.btc.toFixed(6) + "</td>" +
+          "<td>" + fmtUsd(t.price) + "</td>" +
+          "<td>" + fmtUsd(t.value) + "</td></tr>").join("") + "</table>";
+    }
+
+    const ago = Math.max(0, Math.round((Date.now() / 1000) - j.updated_at));
+    document.getElementById("updated").textContent =
+      "Last check: " + (ago < 90 ? "just now" : ago + "s ago");
+    const pill = document.getElementById("status-pill");
+    pill.textContent = d.alive === 0 ? "● BLIND" : "● LIVE";
+    pill.className = "pill live" + (d.alive === 0 ? " blink" : "");
+  }).catch(() => {});
+}
+
+refresh();
+setInterval(refresh, 30000);
+</script>
+</body>
+</html>
